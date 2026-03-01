@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Employee Activity Tracker</title>
+  <link href="/static/css/main.d8c4925a.css" rel="stylesheet" />
+  <style>.chip{border-radius:9999px;padding:.2rem .55rem;font-size:.75rem;font-weight:600}</style>
+</head>
+<body class="bg-stone-50 text-stone-800">
+  <header class="bg-white border-b border-stone-200">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <img src="/images/logo.png" class="h-10" alt="Dream Field Agrisolution" />
+        <h1 class="font-heading font-bold text-lg">Employee Activity Tracker</h1>
+      </div>
+      <button id="logoutBtn" class="btn-primary">Logout</button>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 grid lg:grid-cols-3 gap-6">
+    <section class="lg:col-span-1 space-y-6">
+      <div class="bg-white rounded-2xl shadow-soft p-5">
+        <h2 class="font-heading font-bold text-lg mb-3">Profile</h2>
+        <div id="profile" class="text-sm text-stone-700 space-y-1"></div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-soft p-5">
+        <h2 class="font-heading font-bold text-lg mb-3">Attendance</h2>
+        <div class="flex gap-3">
+          <button class="btn-primary" onclick="markAttendance('check_in')">Check-in</button>
+          <button class="btn-primary" onclick="markAttendance('check_out')">Check-out</button>
+        </div>
+        <p id="attMsg" class="text-sm mt-3"></p>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-soft p-5">
+        <h2 class="font-heading font-bold text-lg mb-3">Submit Activity</h2>
+        <form id="activityForm" class="space-y-3">
+          <div>
+            <label class="form-label">Activity Type</label>
+            <select id="activityType" class="input-style w-full" required>
+              <option value="shop_visit">Shop visit</option>
+              <option value="delivery">Delivery</option>
+              <option value="maintenance">Maintenance</option>
+              <option value="meeting">Meeting</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="form-label">Start</label>
+              <input id="startTime" type="datetime-local" class="input-style w-full" required />
+            </div>
+            <div>
+              <label class="form-label">End</label>
+              <input id="endTime" type="datetime-local" class="input-style w-full" required />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="form-label">Priority</label>
+              <select id="priority" class="input-style w-full">
+                <option value="high">High</option>
+                <option value="medium" selected>Medium</option>
+                <option value="low">Low</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label">Status</label>
+              <select id="taskStatus" class="input-style w-full">
+                <option value="pending">Pending</option>
+                <option value="completed">Completed</option>
+                <option value="follow_up_required">Follow-up required</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="form-label">Description</label>
+            <textarea id="description" class="input-style w-full min-h-[84px]"></textarea>
+          </div>
+          <div>
+            <label class="form-label">Attach file (photo/invoice/document)</label>
+            <input id="fileInput" type="file" class="input-style w-full" />
+          </div>
+          <button type="submit" class="btn-primary w-full">Submit</button>
+          <p id="actMsg" class="text-sm"></p>
+        </form>
+      </div>
+    </section>
+
+    <section class="lg:col-span-2">
+      <div class="bg-white rounded-2xl shadow-soft p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-heading font-bold text-lg">My Activities</h2>
+          <select id="sort" class="input-style" onchange="loadActivities()">
+            <option value="newest">Newest</option>
+            <option value="highest">Highest Priority</option>
+            <option value="lowest">Lowest Priority</option>
+          </select>
+        </div>
+        <div id="activities" class="space-y-3"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const token = localStorage.getItem('employee_token');
+    if (!token) window.location.href = '/employee/';
+    const H = { 'Authorization': 'Bearer ' + token };
+    const HC = { ...H, 'Content-Type': 'application/json' };
+
+    async function api(url, opt = {}) {
+      const res = await fetch(url, opt);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || 'Request failed');
+      return data;
+    }
+
+    function pretty(s) { return String(s || '').replaceAll('_', ' '); }
+
+    async function loadProfile() {
+      const data = await api('/api/employee-profile.php', { headers: H });
+      const e = data.employee || {};
+      document.getElementById('profile').innerHTML =
+        '<p><b>Name:</b> ' + (e.name || '-') + '</p>' +
+        '<p><b>Email:</b> ' + (e.email || '-') + '</p>' +
+        '<p><b>Phone:</b> ' + (e.phone || '-') + '</p>' +
+        '<p><b>Designation:</b> ' + (e.designation || '-') + '</p>' +
+        '<p><b>Department:</b> ' + (e.department || '-') + '</p>' +
+        '<p><b>Manager:</b> ' + (e.manager_name || '-') + '</p>' +
+        '<p><b>Employee ID:</b> ' + (e.employee_code || '-') + '</p>' +
+        '<p><b>Badge No:</b> ' + (e.badge_number || '-') + '</p>' +
+        '<p><b>Skills:</b> ' + (e.skills || '-') + '</p>';
+    }
+
+    async function markAttendance(action) {
+      const msg = document.getElementById('attMsg');
+      msg.textContent = '';
+      try {
+        const d = await api('/api/employee-attendance.php', {
+          method: 'POST',
+          headers: HC,
+          body: JSON.stringify({ action })
+        });
+        msg.className = 'text-sm text-emerald-700 mt-3';
+        msg.textContent = d.detail + ' (' + (d.status || '') + ')';
+      } catch (e) {
+        msg.className = 'text-sm text-red-600 mt-3';
+        msg.textContent = e.message;
+      }
+    }
+
+    async function uploadFile() {
+      const file = document.getElementById('fileInput').files[0];
+      if (!file) return '';
+      const fd = new FormData();
+      fd.append('file', file);
+      const d = await api('/api/employee-activity-upload.php', { method: 'POST', headers: H, body: fd });
+      return d.url || '';
+    }
+
+    document.getElementById('activityForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('actMsg');
+      msg.textContent = '';
+      try {
+        const fileUrl = await uploadFile();
+        await api('/api/employee-activities.php', {
+          method: 'POST',
+          headers: HC,
+          body: JSON.stringify({
+            activity_type: document.getElementById('activityType').value,
+            start_time: new Date(document.getElementById('startTime').value).toISOString().slice(0, 19).replace('T', ' '),
+            end_time: new Date(document.getElementById('endTime').value).toISOString().slice(0, 19).replace('T', ' '),
+            priority: document.getElementById('priority').value,
+            status: document.getElementById('taskStatus').value,
+            description: document.getElementById('description').value,
+            files: fileUrl ? [fileUrl] : []
+          })
+        });
+        msg.className = 'text-sm text-emerald-700';
+        msg.textContent = 'Activity submitted';
+        e.target.reset();
+        await loadActivities();
+      } catch (err) {
+        msg.className = 'text-sm text-red-600';
+        msg.textContent = err.message;
+      }
+    });
+
+    async function loadActivities() {
+      const sort = document.getElementById('sort').value;
+      const d = await api('/api/employee-activities.php?sort=' + encodeURIComponent(sort), { headers: H });
+      const rows = d.activities || [];
+      const el = document.getElementById('activities');
+      el.innerHTML = rows.map(r => {
+        const files = (r.files || []).map(f => '<a class="text-primary underline text-sm" href="' + f + '" target="_blank">Attachment</a>').join(' ');
+        const appColor = r.approval_status === 'approved' ? 'bg-emerald-100 text-emerald-700' : (r.approval_status === 'rejected' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700');
+        return '<div class="border border-stone-200 rounded-xl p-4">' +
+          '<div class="flex flex-wrap items-center gap-2 mb-2">' +
+            '<span class="chip bg-stone-100 text-stone-700">' + pretty(r.activity_type) + '</span>' +
+            '<span class="chip bg-blue-100 text-blue-700">' + pretty(r.priority) + '</span>' +
+            '<span class="chip bg-purple-100 text-purple-700">' + pretty(r.status) + '</span>' +
+            '<span class="chip ' + appColor + '">' + pretty(r.approval_status) + '</span>' +
+          '</div>' +
+          '<p class="text-sm text-stone-600">' + r.start_time + ' -> ' + r.end_time + '</p>' +
+          (r.description ? '<p class="text-sm mt-2">' + r.description + '</p>' : '') +
+          (r.approval_note ? '<p class="text-xs mt-2 text-stone-500"><b>Approval note:</b> ' + r.approval_note + '</p>' : '') +
+          (files ? '<div class="mt-2">' + files + '</div>' : '') +
+        '</div>';
+      }).join('') || '<p class="text-stone-500">No activities yet.</p>';
+    }
+
+    document.getElementById('logoutBtn').onclick = async () => {
+      try { await api('/api/employee-auth/logout.php', { method: 'POST', headers: H }); } catch (e) {}
+      localStorage.removeItem('employee_token');
+      window.location.href = '/employee/';
+    };
+
+    (async function init() {
+      try {
+        await api('/api/employee-auth/me.php', { headers: H });
+      } catch (e) {
+        localStorage.removeItem('employee_token');
+        window.location.href = '/employee/';
+        return;
+      }
+      await loadProfile();
+      await loadActivities();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>User Login</title>
+  <style>
+    :root {
+      --bg: #f7f8f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #0f766e;
+      --danger: #b91c1c;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .wrap {
+      max-width: 560px;
+      margin: 32px auto;
+      padding: 0 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    h1, h2 { margin: 0 0 12px; }
+    p { margin: 0 0 12px; color: var(--muted); }
+    label {
+      display: block;
+      font-size: 14px;
+      margin: 12px 0 6px;
+      font-weight: 600;
+    }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    button {
+      margin-top: 14px;
+      padding: 10px 14px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--primary);
+      color: #fff;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button.secondary {
+      background: #374151;
+      margin-left: 8px;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .msg {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      display: none;
+    }
+    .ok { background: #dcfce7; color: #166534; display: block; }
+    .err { background: #fee2e2; color: var(--danger); display: block; }
+    .hidden { display: none; }
+    .mono { font-family: monospace; color: #111827; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" id="loginCard">
+      <h1>User Login</h1>
+      <p>Login with ID/Email/Username and password.</p>
+      <form id="loginForm">
+        <label for="identity">ID / Email / Username</label>
+        <input id="identity" name="identity" required>
+
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" required>
+
+        <button type="submit">Login</button>
+      </form>
+      <div id="loginMsg" class="msg"></div>
+    </div>
+
+    <div class="card hidden" id="profileCard">
+      <h2>Logged In</h2>
+      <p id="whoami"></p>
+      <div class="row">
+        <button id="logoutBtn" class="secondary" type="button">Logout</button>
+      </div>
+    </div>
+
+    <div class="card hidden" id="changePassCard">
+      <h2>Change Password</h2>
+      <p>After password change, you will need to login again.</p>
+      <form id="changePassForm">
+        <label for="currentPassword">Current Password</label>
+        <input id="currentPassword" name="currentPassword" type="password" required>
+
+        <label for="newPassword">New Password</label>
+        <input id="newPassword" name="newPassword" type="password" minlength="6" required>
+
+        <label for="confirmPassword">Confirm New Password</label>
+        <input id="confirmPassword" name="confirmPassword" type="password" minlength="6" required>
+
+        <button type="submit">Change Password</button>
+      </form>
+      <div id="changeMsg" class="msg"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var API_BASE = '/api/auth';
+      var TOKEN_KEY = 'token';
+
+      var loginCard = document.getElementById('loginCard');
+      var profileCard = document.getElementById('profileCard');
+      var changePassCard = document.getElementById('changePassCard');
+      var loginMsg = document.getElementById('loginMsg');
+      var changeMsg = document.getElementById('changeMsg');
+      var whoami = document.getElementById('whoami');
+
+      function setMsg(el, text, ok) {
+        el.className = 'msg ' + (ok ? 'ok' : 'err');
+        el.textContent = text;
+      }
+
+      function clearMsg(el) {
+        el.className = 'msg';
+        el.textContent = '';
+      }
+
+      function showLoggedIn(user) {
+        loginCard.classList.add('hidden');
+        profileCard.classList.remove('hidden');
+        changePassCard.classList.remove('hidden');
+        whoami.innerHTML = 'User: <span class="mono">' + (user.email || user.name || user.id) + '</span>';
+      }
+
+      function showLoggedOut() {
+        profileCard.classList.add('hidden');
+        changePassCard.classList.add('hidden');
+        loginCard.classList.remove('hidden');
+      }
+
+      async function getMe(token) {
+        var res = await fetch(API_BASE + '/me.php', {
+          headers: { Authorization: 'Bearer ' + token }
+        });
+        if (!res.ok) throw new Error('Session invalid');
+        return res.json();
+      }
+
+      async function init() {
+        var token = localStorage.getItem(TOKEN_KEY);
+        if (!token) {
+          showLoggedOut();
+          return;
+        }
+        try {
+          var user = await getMe(token);
+          showLoggedIn(user);
+        } catch (e) {
+          localStorage.removeItem(TOKEN_KEY);
+          showLoggedOut();
+        }
+      }
+
+      document.getElementById('loginForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        clearMsg(loginMsg);
+        var identity = document.getElementById('identity').value.trim();
+        var password = document.getElementById('password').value;
+
+        try {
+          var res = await fetch(API_BASE + '/login.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: identity, password: password })
+          });
+          var data = await res.json().catch(function () { return {}; });
+          if (!res.ok) throw new Error(data.detail || 'Login failed');
+          if (!data.access_token) throw new Error('No access token returned');
+
+          localStorage.setItem(TOKEN_KEY, data.access_token);
+          showLoggedIn(data.user || {});
+          setMsg(loginMsg, 'Login successful.', true);
+        } catch (err) {
+          setMsg(loginMsg, err.message || 'Login failed', false);
+        }
+      });
+
+      document.getElementById('changePassForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        clearMsg(changeMsg);
+
+        var currentPassword = document.getElementById('currentPassword').value;
+        var newPassword = document.getElementById('newPassword').value;
+        var confirmPassword = document.getElementById('confirmPassword').value;
+
+        if (newPassword !== confirmPassword) {
+          setMsg(changeMsg, 'New password and confirm password must match.', false);
+          return;
+        }
+
+        var token = localStorage.getItem(TOKEN_KEY);
+        if (!token) {
+          setMsg(changeMsg, 'You are not logged in.', false);
+          return;
+        }
+
+        try {
+          var res = await fetch(API_BASE + '/change-password.php', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: 'Bearer ' + token
+            },
+            body: JSON.stringify({
+              current_password: currentPassword,
+              new_password: newPassword
+            })
+          });
+          var data = await res.json().catch(function () { return {}; });
+          if (!res.ok) throw new Error(data.detail || 'Password change failed');
+
+          localStorage.removeItem(TOKEN_KEY);
+          setMsg(changeMsg, data.detail || 'Password changed. Please login again.', true);
+          showLoggedOut();
+        } catch (err) {
+          setMsg(changeMsg, err.message || 'Password change failed', false);
+        }
+      });
+
+      document.getElementById('logoutBtn').addEventListener('click', function () {
+        localStorage.removeItem(TOKEN_KEY);
+        showLoggedOut();
+      });
+
+      init();
+    })();
+  </script>
+</body>
+</html>

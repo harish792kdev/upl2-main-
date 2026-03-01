@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin Login - Dream Field Agrisolution</title>
+  <link href="/static/css/main.d8c4925a.css" rel="stylesheet" />
+</head>
+<body class="min-h-screen bg-stone-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl shadow-soft p-8 w-full max-w-md">
+    <div class="text-center mb-6">
+      <img src="/images/logo.png" class="h-14 mx-auto mb-3" alt="Dream Field Agrisolution" />
+      <h1 class="font-heading font-bold text-2xl text-stone-900">Admin Login</h1>
+    </div>
+
+    <form id="loginForm" class="space-y-4">
+      <div>
+        <label class="form-label">Admin ID / Email</label>
+        <input id="identity" class="input-style w-full" required />
+      </div>
+      <div>
+        <label class="form-label">Password</label>
+        <input id="password" type="password" class="input-style w-full" required />
+      </div>
+      <button type="submit" class="btn-primary w-full">Login</button>
+      <p id="msg" class="text-sm"></p>
+    </form>
+  </div>
+
+  <script>
+    (async function checkSession() {
+      const t = localStorage.getItem("token");
+      if (!t) return;
+      try {
+        const r = await fetch("/api/auth/me.php", { headers: { Authorization: "Bearer " + t } });
+        if (r.ok) location.href = "/admin/employees/";
+      } catch (e) {}
+    })();
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("msg");
+      msg.textContent = "";
+      try {
+        const res = await fetch("/api/auth/login.php", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: document.getElementById("identity").value.trim(),
+            password: document.getElementById("password").value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Login failed");
+        localStorage.setItem("token", data.access_token);
+        location.href = "/admin/employees/";
+      } catch (err) {
+        msg.className = "text-sm text-red-600";
+        msg.textContent = err.message || "Login failed";
+      }
+    });
+  </script>
+</body>
+</html>

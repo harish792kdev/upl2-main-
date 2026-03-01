@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin Employee Section</title>
+  <link href="/static/css/main.d8c4925a.css" rel="stylesheet" />
+</head>
+<body class="bg-stone-50 text-stone-800">
+  <header class="bg-white border-b border-stone-200">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <img src="/images/logo.png" class="h-10" alt="Dream Field Agrisolution" />
+        <h1 class="font-heading font-bold text-lg">Admin Employee Section</h1>
+      </div>
+      <a class="btn-primary" href="/admin">Back to Admin</a>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto p-4 space-y-6">
+    <section class="grid lg:grid-cols-2 gap-6">
+      <div class="bg-white rounded-2xl shadow-soft p-5">
+        <h2 class="font-heading font-bold text-lg mb-3">Generate Employee ID / Password</h2>
+        <form id="empForm" class="grid grid-cols-2 gap-3">
+          <input id="name" class="input-style col-span-2" placeholder="Name *" required />
+          <input id="employeeCode" class="input-style" placeholder="Employee ID * (eg EMP1001)" required />
+          <input id="password" class="input-style" placeholder="Password *" required />
+          <input id="email" class="input-style" placeholder="Email" />
+          <input id="phone" class="input-style" placeholder="Phone" />
+          <input id="designation" class="input-style" placeholder="Designation" />
+          <input id="department" class="input-style" placeholder="Department" />
+          <input id="managerName" class="input-style" placeholder="Manager / Reporting person" />
+          <input id="badgeNumber" class="input-style" placeholder="Badge number" />
+          <textarea id="skills" class="input-style col-span-2 min-h-[70px]" placeholder="Skills / specialization"></textarea>
+          <button class="btn-primary col-span-2" type="submit">Create Employee Credentials</button>
+        </form>
+        <p id="createMsg" class="text-sm mt-2"></p>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-soft p-5">
+        <h2 class="font-heading font-bold text-lg mb-3">Export Reports</h2>
+        <div class="flex flex-wrap gap-3">
+          <a class="btn-primary" href="/api/employee-export.php?format=excel" target="_blank">Export Excel (CSV)</a>
+          <a class="btn-primary" href="/api/employee-export.php?format=pdf" target="_blank">Export PDF (Print View)</a>
+        </div>
+        <p class="text-sm text-stone-500 mt-3">For best PDF output, open print view and Save as PDF from browser.</p>
+      </div>
+    </section>
+
+    <section class="bg-white rounded-2xl shadow-soft p-5">
+      <h2 class="font-heading font-bold text-lg mb-3">Employee Credentials</h2>
+      <div id="employeeList" class="space-y-3"></div>
+    </section>
+
+    <section class="bg-white rounded-2xl shadow-soft p-5">
+      <h2 class="font-heading font-bold text-lg mb-3">Analytics Dashboard</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="text-left border-b">
+              <th class="py-2 pr-4">Employee</th>
+              <th class="py-2 pr-4">Department</th>
+              <th class="py-2 pr-4">Attendance %</th>
+              <th class="py-2 pr-4">Completed</th>
+              <th class="py-2 pr-4">Pending</th>
+              <th class="py-2 pr-4">Late</th>
+              <th class="py-2 pr-4">Early Leave</th>
+            </tr>
+          </thead>
+          <tbody id="analyticsRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="grid lg:grid-cols-2 gap-6">
+      <div class="bg-white rounded-2xl shadow-soft p-5">
+        <h2 class="font-heading font-bold text-lg mb-3">Notifications: Missed Check-out</h2>
+        <div id="missedList" class="space-y-2 text-sm"></div>
+      </div>
+      <div class="bg-white rounded-2xl shadow-soft p-5">
+        <h2 class="font-heading font-bold text-lg mb-3">Approval Workflow</h2>
+        <div id="approvalList" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <section class="bg-white rounded-2xl shadow-soft p-5">
+      <h2 class="font-heading font-bold text-lg mb-3">Employee Activity (All)</h2>
+      <div id="allActivities" class="space-y-3"></div>
+    </section>
+  </main>
+
+  <script>
+    const adminToken = localStorage.getItem('token');
+    if (!adminToken) location.href = '/admin/login';
+    const H = { 'Authorization': 'Bearer ' + adminToken };
+    const HC = { ...H, 'Content-Type': 'application/json' };
+
+    async function api(url, options = {}) {
+      const res = await fetch(url, options);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || 'Request failed');
+      return data;
+    }
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, (m) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;' }[m]));
+    }
+
+    async function loadEmployees() {
+      const d = await api('/api/employees.php', { headers: H });
+      const rows = d.employees || [];
+      document.getElementById('employeeList').innerHTML = rows.map(e => (
+        '<div class="border border-stone-200 rounded-xl p-3">' +
+          '<div class="flex flex-wrap items-start justify-between gap-2">' +
+            '<div>' +
+              '<p class="font-semibold">' + esc(e.name) + ' <span class="text-xs text-stone-500">(' + esc(e.employee_code) + ')</span></p>' +
+              '<p class="text-xs text-stone-500">' + esc(e.department || '-') + ' | ' + esc(e.designation || '-') + ' | ' + esc(e.email || '-') + '</p>' +
+            '</div>' +
+            '<div class="flex gap-2">' +
+              '<button class="btn-primary" onclick="resetPassword(' + e.id + ')">Reset Password</button>' +
+              '<button class="btn-primary" onclick="deleteEmployee(' + e.id + ')">Delete</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>'
+      )).join('') || '<p class="text-stone-500">No employees found.</p>';
+    }
+
+    async function loadDashboard() {
+      const d = await api('/api/employee-admin-dashboard.php', { headers: H });
+      const stats = d.employee_stats || [];
+      document.getElementById('analyticsRows').innerHTML = stats.map(s => (
+        '<tr class="border-b">' +
+          '<td class="py-2 pr-4">' + esc(s.name) + ' (' + esc(s.employee_code) + ')</td>' +
+          '<td class="py-2 pr-4">' + esc(s.department || '-') + '</td>' +
+          '<td class="py-2 pr-4">' + (s.attendance_percent || 0) + '%</td>' +
+          '<td class="py-2 pr-4">' + Number(s.tasks_completed || 0) + '</td>' +
+          '<td class="py-2 pr-4">' + Number(s.tasks_pending || 0) + '</td>' +
+          '<td class="py-2 pr-4">' + Number(s.late_arrivals || 0) + '</td>' +
+          '<td class="py-2 pr-4">' + Number(s.early_leaves || 0) + '</td>' +
+        '</tr>'
+      )).join('') || '<tr><td colspan="7" class="py-3 text-stone-500">No data.</td></tr>';
+
+      const missed = (d.notifications && d.notifications.forgot_checkout) || [];
+      document.getElementById('missedList').innerHTML = missed.map(m =>
+        '<div class="border border-stone-200 rounded-lg p-2">' +
+          '<b>' + esc(m.name) + '</b> (' + esc(m.employee_code) + ')<br>' +
+          '<span class="text-stone-500">Check-in: ' + esc(m.check_in_at) + '</span>' +
+        '</div>'
+      ).join('') || '<p class="text-stone-500">No missed check-outs.</p>';
+    }
+
+    async function loadApprovals() {
+      const d = await api('/api/employee-approvals.php?status=pending', { headers: H });
+      const rows = d.approvals || [];
+      document.getElementById('approvalList').innerHTML = rows.map(a =>
+        '<div class="border border-stone-200 rounded-xl p-3">' +
+          '<p class="font-semibold">' + esc(a.employee_name) + ' (' + esc(a.employee_code) + ')</p>' +
+          '<p class="text-sm text-stone-600">' + esc(a.activity_type) + ' | ' + esc(a.priority) + ' | ' + esc(a.status) + '</p>' +
+          '<p class="text-sm mt-1">' + esc(a.description || '') + '</p>' +
+          '<div class="mt-2 flex gap-2">' +
+            '<button class="btn-primary" onclick="approve(' + a.id + ', \'approved\')">Approve</button>' +
+            '<button class="btn-primary" onclick="approve(' + a.id + ', \'rejected\')">Reject</button>' +
+          '</div>' +
+        '</div>'
+      ).join('') || '<p class="text-stone-500">No pending approvals.</p>';
+    }
+
+    async function loadAllActivities() {
+      const d = await api('/api/employee-approvals.php?status=all', { headers: H });
+      const rows = d.approvals || [];
+      document.getElementById('allActivities').innerHTML = rows.map(a =>
+        '<div class="border border-stone-200 rounded-xl p-3">' +
+          '<p class="font-semibold">' + esc(a.employee_name) + ' (' + esc(a.employee_code) + ')</p>' +
+          '<p class="text-xs text-stone-500">' + esc(a.start_time) + ' -> ' + esc(a.end_time) + '</p>' +
+          '<p class="text-sm">' + esc(a.activity_type) + ' | Priority: ' + esc(a.priority) + ' | Task: ' + esc(a.status) + ' | Approval: ' + esc(a.approval_status) + '</p>' +
+          '<p class="text-xs text-stone-600">' + esc(a.description || '') + '</p>' +
+        '</div>'
+      ).join('') || '<p class="text-stone-500">No employee activities yet.</p>';
+    }
+
+    async function approve(id, status) {
+      const note = prompt('Approval note (optional):') || '';
+      await api('/api/employee-approvals.php', {
+        method: 'PUT',
+        headers: HC,
+        body: JSON.stringify({ id, approval_status: status, approval_note: note })
+      });
+      await loadApprovals();
+      await loadDashboard();
+    }
+
+    async function resetPassword(id) {
+      const p = prompt('Enter new password');
+      if (!p) return;
+      await api('/api/employees.php', { method: 'PUT', headers: HC, body: JSON.stringify({ id, password: p }) });
+      alert('Password reset done');
+    }
+
+    async function deleteEmployee(id) {
+      if (!confirm('Delete this employee credentials?')) return;
+      await api('/api/employees.php?id=' + encodeURIComponent(id), { method: 'DELETE', headers: H });
+      await loadEmployees();
+      await loadDashboard();
+    }
+
+    document.getElementById('empForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('createMsg');
+      msg.textContent = '';
+      try {
+        await api('/api/employees.php', {
+          method: 'POST',
+          headers: HC,
+          body: JSON.stringify({
+            name: document.getElementById('name').value.trim(),
+            employee_code: document.getElementById('employeeCode').value.trim(),
+            password: document.getElementById('password').value,
+            email: document.getElementById('email').value.trim(),
+            phone: document.getElementById('phone').value.trim(),
+            designation: document.getElementById('designation').value.trim(),
+            department: document.getElementById('department').value.trim(),
+            manager_name: document.getElementById('managerName').value.trim(),
+            badge_number: document.getElementById('badgeNumber').value.trim(),
+            skills: document.getElementById('skills').value.trim()
+          })
+        });
+        msg.className = 'text-sm text-emerald-700 mt-2';
+        msg.textContent = 'Employee credentials created';
+        e.target.reset();
+        await loadEmployees();
+      } catch (err) {
+        msg.className = 'text-sm text-red-600 mt-2';
+        msg.textContent = err.message;
+      }
+    });
+
+    (async function init() {
+      try {
+        await api('/api/auth/me.php', { headers: H });
+      } catch (e) {
+        location.href = '/admin/login';
+        return;
+      }
+      await loadEmployees();
+      await loadDashboard();
+      await loadApprovals();
+      await loadAllActivities();
+    })();
+  </script>
+</body>
+</html>

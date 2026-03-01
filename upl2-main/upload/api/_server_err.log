@@ -1,0 +1,19 @@
+[Sat Feb 28 23:28:41 2026] PHP 8.5.1 Development Server (http://127.0.0.1:8103) started
+[Sat Feb 28 23:28:42 2026] 127.0.0.1:56030 Accepted
+[Sat Feb 28 23:28:42 2026] 127.0.0.1:56030 [200]: GET /health.php
+[Sat Feb 28 23:28:42 2026] 127.0.0.1:56030 Closing
+[Sat Feb 28 23:28:42 2026] 127.0.0.1:56031 Accepted
+[Sat Feb 28 23:28:42 2026] 127.0.0.1:56031 [500]: GET /products.php
+[Sat Feb 28 23:28:42 2026] 127.0.0.1:56031 Closing
+[Sat Feb 28 23:28:42 2026] 127.0.0.1:56034 Accepted
+[Sat Feb 28 23:28:42 2026] 127.0.0.1:56034 [500]: GET /categories.php
+[Sat Feb 28 23:28:42 2026] 127.0.0.1:56034 Closing
+[Sat Feb 28 23:28:42 2026] 127.0.0.1:56037 Accepted
+[Sat Feb 28 23:28:42 2026] 127.0.0.1:56037 [500]: POST /auth/login.php
+[Sat Feb 28 23:28:42 2026] 127.0.0.1:56037 Closing
+[Sat Feb 28 23:28:42 2026] 127.0.0.1:56040 Accepted
+[Sat Feb 28 23:28:42 2026] 127.0.0.1:56040 [401]: GET /auth/me.php
+[Sat Feb 28 23:28:42 2026] 127.0.0.1:56040 Closing
+[Sat Feb 28 23:28:42 2026] 127.0.0.1:56041 Accepted
+[Sat Feb 28 23:28:42 2026] 127.0.0.1:56041 [401]: GET /dashboard-stats.php
+[Sat Feb 28 23:28:42 2026] 127.0.0.1:56041 Closing

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Redirecting...</title>
+  <meta http-equiv="refresh" content="0; url=/admin">
+  <script>
+    (function () {
+      var path = window.location.pathname || "/adminb";
+      var target = path.replace(/^\/adminb/, "/admin");
+      if (target === path) target = "/admin";
+      window.location.replace(target + window.location.search + window.location.hash);
+    })();
+  </script>
+</head>
+<body>
+  Redirecting to admin...
+</body>
+</html>

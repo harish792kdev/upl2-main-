@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin Panel</title>
+</head>
+<body>
+  Redirecting...
+  <script>
+    (async function () {
+      const t = localStorage.getItem("token");
+      if (!t) { location.replace("/admin/"); return; }
+      try {
+        const r = await fetch("/api/auth/me.php", { headers: { Authorization: "Bearer " + t } });
+        if (!r.ok) { localStorage.removeItem("token"); location.replace("/admin/"); return; }
+        location.replace("/admin/employees/");
+      } catch (e) {
+        localStorage.removeItem("token");
+        location.replace("/admin/");
+      }
+    })();
+  </script>
+</body>
+</html>

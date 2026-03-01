@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Dream Field Agrisolution - Product Reviews</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="/static/css/main.d8c4925a.css" rel="stylesheet" />
+  <style>
+    body { background: #f7f7f3; }
+    .star { font-size: 1.4rem; line-height: 1; cursor: pointer; color: #d6d3d1; }
+    .star.active { color: #f59e0b; }
+    .review-photo { width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; }
+  </style>
+</head>
+<body class="text-stone-800">
+  <header class="bg-white border-b border-stone-200 sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+      <a href="/" class="flex items-center gap-3">
+        <img src="/images/logo.png" alt="Dream Field Agrisolution" class="h-12 w-auto" />
+      </a>
+      <nav class="text-sm font-semibold text-stone-600">
+        <a href="/" class="hover:text-primary">Back to Website</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="max-w-6xl mx-auto px-4 pt-10 pb-6">
+    <div class="bg-white rounded-2xl shadow-soft p-6 md:p-8">
+      <p class="inline-flex items-center px-3 py-1 rounded-full bg-primary/10 text-primary text-sm font-semibold mb-3">Product Feedback</p>
+      <h1 class="font-heading font-bold text-3xl text-stone-900">Customer Review Hub</h1>
+      <p class="text-stone-600 mt-2">Share your crop results and read real reviews before buying.</p>
+    </div>
+  </section>
+
+  <main class="max-w-6xl mx-auto px-4 pb-14 grid lg:grid-cols-3 gap-6">
+    <section class="lg:col-span-1">
+      <div class="bg-white rounded-2xl shadow-soft p-6">
+        <h2 class="font-heading font-bold text-xl mb-4">Post a Review</h2>
+        <form id="reviewForm" class="space-y-4">
+          <div>
+            <label class="form-label">Product *</label>
+            <select id="productId" class="input-style w-full" required></select>
+          </div>
+
+          <div>
+            <label class="form-label">Rating *</label>
+            <div id="ratingStars" class="flex gap-1 mt-2" aria-label="Star rating"></div>
+            <input id="rating" type="hidden" required />
+          </div>
+
+          <div>
+            <label class="form-label">Your Review *</label>
+            <textarea id="reviewText" class="input-style w-full min-h-[110px]" placeholder="How was germination, growth and yield?" required></textarea>
+          </div>
+
+          <div>
+            <label class="form-label">Name</label>
+            <input id="reviewerName" class="input-style w-full" placeholder="Optional (Guest allowed)" />
+          </div>
+
+          <div>
+            <label class="form-label">Email</label>
+            <input id="reviewerEmail" type="email" class="input-style w-full" placeholder="Optional" />
+          </div>
+
+          <div>
+            <label class="form-label">Photo (Optional)</label>
+            <input id="photoFile" type="file" accept="image/*" class="input-style w-full" />
+            <p class="text-xs text-stone-500 mt-1">Upload plant or harvested crop image (max 8MB)</p>
+          </div>
+
+          <button type="submit" class="btn-primary w-full">Submit Review</button>
+          <p id="formMessage" class="text-sm"></p>
+        </form>
+      </div>
+    </section>
+
+    <section class="lg:col-span-2 space-y-6">
+      <div class="bg-white rounded-2xl shadow-soft p-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <h2 class="font-heading font-bold text-xl">Reviews</h2>
+          <div class="flex items-center gap-3">
+            <label class="text-sm text-stone-600">Sort</label>
+            <select id="sortBy" class="input-style">
+              <option value="newest">Newest</option>
+              <option value="highest">Highest Rating</option>
+              <option value="lowest">Lowest Rating</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl shadow-soft p-5">
+          <p class="text-stone-500 text-sm">Average Rating</p>
+          <p id="avgRating" class="text-3xl font-bold text-stone-900 mt-2">0.0</p>
+        </div>
+        <div class="bg-white rounded-2xl shadow-soft p-5">
+          <p class="text-stone-500 text-sm">Total Reviews</p>
+          <p id="totalReviews" class="text-3xl font-bold text-stone-900 mt-2">0</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl shadow-soft p-6">
+        <h3 class="font-heading font-bold text-lg mb-3">Per Product Rating Snapshot</h3>
+        <div id="productStats" class="space-y-2"></div>
+      </div>
+
+      <div id="reviewsList" class="space-y-4"></div>
+    </section>
+  </main>
+
+  <script>
+    const API_BASE = "/api";
+    const state = { selectedProductId: 0, sort: "newest", rating: 0 };
+
+    function esc(s) {
+      return String(s || "").replace(/[&<>"']/g, (m) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;" }[m]));
+    }
+
+    function stars(rating) {
+      let out = "";
+      for (let i = 1; i <= 5; i++) out += i <= rating ? "★" : "☆";
+      return out;
+    }
+
+    function renderStarPicker() {
+      const holder = document.getElementById("ratingStars");
+      holder.innerHTML = "";
+      for (let i = 1; i <= 5; i++) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "star" + (i <= state.rating ? " active" : "");
+        b.textContent = "★";
+        b.onclick = () => {
+          state.rating = i;
+          document.getElementById("rating").value = String(i);
+          renderStarPicker();
+        };
+        holder.appendChild(b);
+      }
+    }
+
+    async function loadProducts() {
+      const res = await fetch(API_BASE + "/products.php?page=1&page_size=200");
+      const data = await res.json();
+      const products = data.products || [];
+      const sel = document.getElementById("productId");
+      sel.innerHTML = '<option value="">Select Product</option>' + products.map(p => (
+        '<option value="' + p.id + '">' + esc(p.name) + "</option>"
+      )).join("");
+    }
+
+    async function loadReviews() {
+      const qs = new URLSearchParams({
+        sort: state.sort,
+        page: "1",
+        page_size: "20",
+        include_products: "1"
+      });
+      if (state.selectedProductId > 0) qs.set("product_id", String(state.selectedProductId));
+
+      const res = await fetch(API_BASE + "/reviews.php?" + qs.toString());
+      const data = await res.json();
+
+      const avg = Number(data.summary?.avg_rating || 0).toFixed(1);
+      document.getElementById("avgRating").textContent = avg;
+      document.getElementById("totalReviews").textContent = String(data.summary?.total_reviews || 0);
+
+      const stats = data.product_stats || [];
+      const statsHtml = stats.map(item => (
+        '<div class="flex items-center justify-between border border-stone-100 rounded-xl px-4 py-3">' +
+          '<p class="font-medium text-stone-800">' + esc(item.product_name) + "</p>" +
+          '<p class="text-sm text-stone-600">' + Number(item.avg_rating || 0).toFixed(1) + " ★ (" + Number(item.total_reviews || 0) + ")</p>" +
+        "</div>"
+      )).join("");
+      document.getElementById("productStats").innerHTML = statsHtml || '<p class="text-stone-500 text-sm">No product review stats yet.</p>';
+
+      const list = data.reviews || [];
+      const html = list.map(r => (
+        '<article class="bg-white rounded-2xl shadow-soft p-5">' +
+          '<div class="flex flex-wrap items-start justify-between gap-3">' +
+            '<div>' +
+              '<p class="font-semibold text-stone-900">' + esc(r.product_name) + '</p>' +
+              '<p class="text-amber-500 text-lg leading-none mt-1">' + stars(Number(r.rating || 0)) + '</p>' +
+              '<p class="text-sm text-stone-500 mt-2">' + esc(r.reviewer_name || "Anonymous Customer") + (r.verified_buyer == 1 ? ' <span class="inline-flex bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full text-xs font-semibold">Verified Buyer</span>' : "") + '</p>' +
+            '</div>' +
+            '<p class="text-sm text-stone-500">' + new Date(r.created_at).toLocaleDateString() + '</p>' +
+          '</div>' +
+          '<p class="text-stone-700 mt-4 whitespace-pre-wrap">' + esc(r.review_text) + '</p>' +
+          (r.photo_url ? '<img class="review-photo mt-4 border border-stone-200" src="' + esc(r.photo_url) + '" alt="Review photo" />' : "") +
+        '</article>'
+      )).join("");
+
+      document.getElementById("reviewsList").innerHTML = html || '<div class="bg-white rounded-2xl shadow-soft p-6 text-stone-500">No reviews yet. Be the first to post.</div>';
+    }
+
+    async function uploadPhotoIfAny() {
+      const fileInput = document.getElementById("photoFile");
+      if (!fileInput.files || fileInput.files.length === 0) return "";
+
+      const fd = new FormData();
+      fd.append("file", fileInput.files[0]);
+      const res = await fetch(API_BASE + "/review-photo-upload.php", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Photo upload failed");
+      return data.url || "";
+    }
+
+    document.getElementById("sortBy").addEventListener("change", (e) => {
+      state.sort = e.target.value || "newest";
+      loadReviews().catch(console.error);
+    });
+
+    document.getElementById("productId").addEventListener("change", (e) => {
+      state.selectedProductId = Number(e.target.value || 0);
+      loadReviews().catch(console.error);
+    });
+
+    document.getElementById("reviewForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("formMessage");
+      msg.textContent = "";
+
+      const productId = Number(document.getElementById("productId").value || 0);
+      if (!productId) {
+        msg.className = "text-sm text-red-600";
+        msg.textContent = "Please select a product.";
+        return;
+      }
+      if (!state.rating) {
+        msg.className = "text-sm text-red-600";
+        msg.textContent = "Please select a star rating.";
+        return;
+      }
+
+      try {
+        const photoUrl = await uploadPhotoIfAny();
+        const payload = {
+          product_id: productId,
+          rating: state.rating,
+          review_text: document.getElementById("reviewText").value.trim(),
+          reviewer_name: document.getElementById("reviewerName").value.trim(),
+          reviewer_email: document.getElementById("reviewerEmail").value.trim(),
+          photo_url: photoUrl
+        };
+
+        const token = localStorage.getItem("token");
+        const headers = { "Content-Type": "application/json" };
+        if (token) headers.Authorization = "Bearer " + token;
+
+        const res = await fetch(API_BASE + "/reviews.php", {
+          method: "POST",
+          headers,
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to submit review");
+
+        msg.className = "text-sm text-emerald-700";
+        msg.textContent = "Review submitted successfully.";
+        e.target.reset();
+        state.rating = 0;
+        renderStarPicker();
+        state.selectedProductId = productId;
+        loadReviews().catch(console.error);
+      } catch (err) {
+        msg.className = "text-sm text-red-600";
+        msg.textContent = err.message || "Something went wrong";
+      }
+    });
+
+    (async function init() {
+      renderStarPicker();
+      await loadProducts();
+      await loadReviews();
+    })().catch((err) => console.error(err));
+  </script>
+</body>
+</html>
